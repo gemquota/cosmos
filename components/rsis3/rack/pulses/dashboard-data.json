@@ -3,7 +3,7 @@
   {
    "id": 1,
    "type": "telemetry-run",
-   "ts_start": "2026-12-12 12:21:49",
+   "ts_start": "2026-12-13 10:04:48",
    "duration": 0.0,
    "goals_count": 0,
    "approved": 0,
@@ -23,7 +23,7 @@
  },
  "score_history": {},
  "telemetry_aggregates": {},
- "generated": "2026-12-12T12:21:50Z",
+ "generated": "2026-12-13T10:04:49Z",
  "summary": {
   "tot": 0,
   "pass": 0,
