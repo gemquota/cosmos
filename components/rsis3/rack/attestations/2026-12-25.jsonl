@@ -1,0 +1,1 @@
+{"ts": "2026-12-25T03:13:56Z", "artifact": "nightly:2026-12-25", "actor": "nightly", "invariants_passed": ["state_files_disjoint", "telemetry_coverage", "kg_idempotency", "state_schemas", "envelope_conformance", "ast_invariants", "stale_locks"], "invariant_count": 7, "sha256": "bf4f8efc31785413a22d0f3a15cd9ca93896f1f7bba6eb452b9742b12dc9ac7e"}
