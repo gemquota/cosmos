@@ -34,11 +34,11 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 #tabs{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
 #tabs::-webkit-scrollbar{display:none}
 .tab{border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;
-     padding:7px 14px;border-radius:999px;font:600 12px/1 ui-sans-serif,system-ui,sans-serif;
+     min-height:44px;padding:7px 14px;border-radius:999px;font:600 12px/1 ui-sans-serif,system-ui,sans-serif;
      transition:color .15s,background .15s,border-color .15s,transform .1s}
 .tab:hover{color:var(--ink);background:rgba(255,255,255,.06)}
 .tab:active{transform:scale(.97)}
-.tab.on{color:#fff;background:linear-gradient(135deg,var(--indigo),var(--violet));
+.tab.on{color:#fff;font-weight:800;text-decoration:underline;text-underline-offset:4px;background:linear-gradient(135deg,var(--indigo),var(--violet));
         box-shadow:0 4px 14px rgba(99,102,241,.35),inset 0 1px 0 rgba(255,255,255,.18)}
 .hint{flex:none;display:flex;align-items:center;gap:8px;font-size:10px;color:var(--faint);white-space:nowrap}
 .hint .kbd{border:1px solid var(--line-2);border-radius:6px;padding:2px 6px;background:var(--panel-2);color:var(--muted);font:600 10px/1 ui-monospace,monospace}
@@ -46,7 +46,7 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 
 /* ── edge arrows (tabs on either side) ── */
-.edge{position:fixed;top:50%;transform:translateY(-50%);z-index:60;width:38px;height:64px;
+.edge{position:fixed;top:50%;transform:translateY(-50%);z-index:60;width:44px;height:64px;
       border:1px solid var(--line-2);background:rgba(13,14,17,.7);color:var(--muted);cursor:pointer;
       display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;
       backdrop-filter:blur(8px);transition:color .15s,background .15s,border-color .15s,opacity .2s;opacity:.55}
@@ -111,6 +111,8 @@ body{background:radial-gradient(1200px 600px at 15% -10%,rgba(99,102,241,.14),tr
 #fus-msg{color:var(--rose);font-size:12px}
 footer{flex:none;padding:6px 18px;border-top:1px solid var(--line);background:rgba(11,14,23,.7);
        font-size:10px;color:var(--faint);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tab:focus-visible,.edge:focus-visible,.fus-links a:focus-visible,.btn:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+@media (max-width:640px){#hdr{gap:8px;padding:8px 10px}.hint{display:none}.brand small{display:none}}
 @media (max-width:900px){
   .fgrid{grid-template-columns:1fr}
   .charts,.proj{grid-template-columns:1fr}
@@ -123,7 +125,7 @@ footer{flex:none;padding:6px 18px;border-top:1px solid var(--line);background:rg
 <header id="hdr">
   <div class="brand">✦ COSMOS<small>UNIFIED DASHBOARD</small></div>
   <nav id="tabs" aria-label="Components">
-    <button class="tab on" data-t="space" onclick="go('space')">🚀 SPACE</button>
+    <button class="tab on" data-t="space" aria-current="page" onclick="go('space')">🚀 SPACE</button>
     <button class="tab" data-t="mykb" onclick="go('mykb')">📚 MyKB</button>
     <button class="tab" data-t="rsis3" onclick="go('rsis3')">🧬 RSIS3</button>
     <button class="tab" data-t="fusion" onclick="go('fusion')">✦ Fusion</button>
@@ -215,8 +217,18 @@ footer{flex:none;padding:6px 18px;border-top:1px solid var(--line);background:rg
     var i=indexOf(tab);
     panes.style.transform='translateX(-'+(i*100)+'%)';
     Array.prototype.forEach.call(tabs.querySelectorAll('.tab'),function(b){
-      b.classList.toggle('on', b.getAttribute('data-t')===tab);
+      var active=b.getAttribute('data-t')===tab;
+      b.classList.toggle('on', active);
+      if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
     });
+    Array.prototype.forEach.call(panes.querySelectorAll('.pane'),function(pn){
+      var active=pn.getAttribute('data-pane')===tab;
+      pn.setAttribute('aria-hidden', active?'false':'true');
+      if('inert' in pn)pn.inert=!active;
+    });
+    var names={space:'SPACE',mykb:'MyKB',rsis3:'RSIS3',fusion:'Fusion'};
+    document.getElementById('edgeL').setAttribute('aria-label','Previous: '+names[TABS[(i-1+TABS.length)%TABS.length]]);
+    document.getElementById('edgeR').setAttribute('aria-label','Next: '+names[TABS[(i+1)%TABS.length]]);
     // lazy-load the iframe on first activation (pass deep-link subview through)
     var pane=panes.querySelector('[data-pane="'+tab+'"]');
     if(pane&&!loaded[tab]){
@@ -257,6 +269,8 @@ footer{flex:none;padding:6px 18px;border-top:1px solid var(--line);background:rg
 
   // keyboard
   document.addEventListener('keydown',function(e){
+    var tg=e.target;
+    if(tg&&(tg.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(tg.tagName||'')))return;
     if(e.key==='ArrowLeft')step(-1);
     else if(e.key==='ArrowRight')step(1);
   });

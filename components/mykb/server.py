@@ -13,7 +13,24 @@ import math
 from datetime import datetime, timezone
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+# Loopback by default: this server exposes file read/write endpoints, so
+# binding all interfaces must be an explicit opt-in (MYKB_HOST=0.0.0.0).
+HOST = os.environ.get('MYKB_HOST', '127.0.0.1')
 DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def resolve_contained_path(base, raw):
+    """Resolve `raw` under `base`, or None if it escapes.
+
+    Uses realpath + commonpath so `..` traversal, sibling-prefix paths
+    (e.g. /srv/kb-evil for base /srv/kb) and symlinks pointing outside
+    the base are all rejected.
+    """
+    base_real = os.path.realpath(base)
+    candidate = os.path.realpath(os.path.join(base_real, raw or ''))
+    if candidate != base_real and os.path.commonpath([candidate, base_real]) != base_real:
+        return None
+    return candidate
 
 # ── Session token auth (O5: protect mutating endpoints) ──────────────
 # A random token is generated at server start.  Clients must pass it via
@@ -157,6 +174,13 @@ def get_system_stats():
     return stats
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        # Serve only under DIR (not the process cwd), with the same
+        # traversal/sibling/symlink containment as the API endpoints.
+        raw = urllib.parse.unquote(urllib.parse.urlparse(path).path).lstrip('/')
+        safe = resolve_contained_path(DIR, raw)
+        return safe if safe is not None else os.path.join(DIR, '.path-traversal-blocked')
+
     def send_json(self, data):
         """Send JSON response with CORS headers."""
         self.send_response(200)
@@ -385,8 +409,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not filepath:
                 self.send_json({'error': 'Missing path parameter'})
                 return
-            safe = os.path.normpath(os.path.join(DIR, filepath))
-            if not safe.startswith(DIR):
+            safe = resolve_contained_path(DIR, filepath)
+            if safe is None:
                 self.send_json({'error': 'Path traversal blocked'})
                 return
             if not os.path.isfile(safe):
@@ -453,8 +477,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         raw = (raw or '').replace('\\', '/').lstrip('/')
         if not raw.endswith('.md'):
             raw += '.md'
-        safe = os.path.normpath(os.path.join(DIR, raw))
-        if not safe.startswith(DIR + os.sep) and safe != DIR:
+        safe = resolve_contained_path(DIR, raw)
+        if safe is None or safe == os.path.realpath(DIR):
             return None
         rel = os.path.relpath(safe, DIR).replace(os.sep, '/')
         bad = ('/.' in '/' + rel) or rel.startswith('.') or rel.startswith('__pycache__')
@@ -636,9 +660,9 @@ if __name__ == '__main__':
     print(f"📄 md — Self-Contained Documentation Viewer")
     print(f"   Serving: {DIR}")
     print(f"   .md files: {count}")
-    print(f"   URL: http://localhost:{PORT}")
+    print(f"   URL: http://{HOST}:{PORT}")
     print(f"   Auto-discovers files recursively from all subdirectories")
     class ReuseAddrTCPServer(socketserver.TCPServer):
         allow_reuse_address = True
-    with ReuseAddrTCPServer(('', PORT), Handler) as httpd:
+    with ReuseAddrTCPServer((HOST, PORT), Handler) as httpd:
         httpd.serve_forever()
