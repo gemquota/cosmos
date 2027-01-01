@@ -651,8 +651,12 @@ if '--check' in sys.argv:
     rm2 = json.load(open(f'{RSIS3}/dashboard/roadmap.json'))
     fresh = fresh and rm2['counts']['total'] == len(roadmap_phases) \
         and [p['n'] for p in rm2['phases']] == [p['n'] for p in roadmap_phases] \
-        and eco2.get('roadmaps', {}).get('phases') == roadmap_counts['total'] \
-        and eco2.get('epoch1', {}).get('events') == epoch1_telemetry(RSIS3)['events']
+        and eco2.get('roadmaps', {}).get('phases') == roadmap_counts['total']
+    # epoch1 telemetry lives in untracked .rsis/telemetry/epoch1.jsonl: a
+    # local regen can commit events>0 that a fresh CI checkout cannot see
+    # (0), which made --check fail permanently. Only compare when present.
+    if (Path(RSIS3) / '.rsis' / 'telemetry' / 'epoch1.jsonl').is_file():
+        fresh = fresh and eco2.get('epoch1', {}).get('events') == epoch1_telemetry(RSIS3)['events']
     ok = fresh and contract_fail == 0
     print('check:', 'OK' if ok else 'FAIL',
           f'({len(md)} entries, {len(bad)} bad, {contract_fail} contract FAIL)')
